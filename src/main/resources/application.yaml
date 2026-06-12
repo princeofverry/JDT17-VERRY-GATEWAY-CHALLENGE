@@ -1,0 +1,89 @@
+spring:
+  application:
+    name: jdt17.gateway
+  cache:
+    type: redis
+  main:
+    allow-bean-definition-overriding: true
+    web-application-type: reactive
+
+  # WebFlux codecs (JSON/text/etc.) — raise when filters or handlers buffer large bodies
+  codec:
+    max-in-memory-size: ${SPRING_CODEC_MAX_IN_MEMORY_SIZE:32MB}
+
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            ssl:
+              use-insecure-trust-manager: true
+            connect-timeout: 5000
+            response-timeout: 40s
+            pool:
+              type: fixed
+              max-connections: ${GATEWAY_HTTP_MAX_CONNECTIONS:500}
+              acquire-timeout: 100000
+            max-header-size: ${gateway.server.max-header-size}
+            max-initial-line-length: ${gateway.server.max-initial-line-length}
+          discovery:
+            locator:
+              enabled: true
+              lower-case-service-id: true
+          globalcors:
+            add-to-simple-url-handler-mapping: false
+            cors-configurations:
+              '[/**]':
+                allowedOrigins:
+                  - "http://localhost:3000"
+                  - "https://agenin-muh-uat.devops.indivaragroup.com"
+                  - "https://wsmm-bersamahome-sit.devops.indivaragroup.com"
+                  - "https://agenin-muh-sit.devops.indivaragroup.com"
+                  - "https://testing.muh.agenin.id"
+                  - "https://muh.agenin.id"
+                allowedMethods:
+                  - GET
+                  - POST
+                  - PUT
+                  - DELETE
+                  - OPTIONS
+                allowedHeaders:
+                  - "*"
+                allowCredentials: true
+          default-filters:
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: ${GATEWAY_RATE_REPLENISH_PER_SEC:100}
+                redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_BURST_CAPACITY:200}
+          forwarded:
+            enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      password: ${REDIS_PASSWORD}
+      port: ${REDIS_PORT:6379}
+
+server:
+  port: ${CLOUD_GATEWAY_PORT:8082}
+
+gateway:
+  server:
+    # Incoming request decoder limits on gateway listener (helps prevent 414 from Netty)
+    max-initial-line-length: ${GATEWAY_MAX_INITIAL_LINE_LENGTH:4194304}
+    # Raise header defaults to reduce 431 (Request Header Fields Too Large)
+    max-header-size: ${GATEWAY_MAX_HEADER_SIZE:4194304}
+    max-chunk-size: ${GATEWAY_MAX_CHUNK_SIZE:4194304}
+    # Form POST (application/x-www-form-urlencoded / multipart fields)
+    form-max-size: ${GATEWAY_FORM_MAX_SIZE:33554432}
+    form-max-in-memory-size: ${GATEWAY_FORM_MAX_IN_MEMORY_SIZE:1048576}
+    form-streaming: ${GATEWAY_FORM_STREAMING:false}
+
+reactor:
+  netty:
+    ioWorkerCount: ${REACTOR_NETTY_IO_WORKER_COUNT:16}
+    ioSelectCount: ${REACTOR_NETTY_IO_SELECT_COUNT:1}
+
+service:
+  oauth:
+    id: oauth-service
+    url: ${AGENIN_OAUTH_SERVICE:http://localhost:8083}
